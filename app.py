@@ -83,13 +83,17 @@ for _key, _file in (("logo_derechos", _logo_derechos), ("logo_cpi", _logo_cpi), 
     if _file:
         _ASSETS[_key] = _data_uri(_file)
 
-# Imágenes de las siete tarjetas. Se priorizan Asset 1.png ... Asset 7.png;
-# si no existen, se buscan nombres relacionados o se usan imágenes de IMAGES.
-for _i in range(1, 8):
-    # Correspondencia de las siete tarjetas con los archivos disponibles.
-    # Participación política = Asset 6; justicia = Asset 8.
-    _asset_number = {1: 1, 2: 2, 3: 5, 4: 6, 5: 8, 6: 7, 7: 9}[_i]
-    _file = _find_image(f"Asset {_asset_number}", f"derecho {_i}", f"derechos {_i}")
+# Correspondencia solicitada, en el orden de las siete tarjetas:
+# Tener derechos, Educación, Información, Participación política,
+# Justicia, Trabajo y Dignidad.
+_ASSET_ORDER = [1, 2, 5, 6, 8, 7, 9]
+for _i, _asset_number in enumerate(_ASSET_ORDER, start=1):
+    # Buscar primero el nombre exacto para evitar confundir Asset 1 con Asset 10.
+    _file = next((f for f in _FILES if _norm(f.stem) == _norm(f"Asset {_asset_number}")), None)
+    if _file is None:
+        _file = _find_image(f"Asset {_asset_number}")
+    if _file is None:
+        _file = _find_image(f"derecho {_i}", f"derechos {_i}")
     if _file is None:
         _file = _find_image(*([f"foto {_i}", f"imagen {_i}"]))
     if _file is None:
@@ -198,7 +202,7 @@ function sm(){const t=$("msg").value.trim();if(!t)return toast("Escribe tu mensa
 const V=[
 ()=>`<h1>Tus derechos</h1><p>Toca el nombre de cada derecho para ver su información, su video y sus PDF.</p>${R.map((r,i)=>`<div class="dc"><div class="pw">${ph(i,"d"+(i+1))}<button class="lb" style="background:${r.c};color:${r.c=="#bf4d4d"?"#fff":"#2b2530"}" onclick="info(${i})">${r.n.toUpperCase()}</button></div></div>`).join("")}`,
 ()=>`<h1>Juega</h1><p>Dos juegos para recordar tus derechos. Sin prisa y sin tiempo límite.</p><div class="box"><h2>1. Sopa de letras</h2>${V.s()}</div><div class="box"><h2>2. Juego de memoria</h2>${V.m()}</div>`,
-()=>`<h1>Para mí</h1><h2>Para pensar</h2><p>No hay respuestas buenas ni malas. Tus respuestas se quedan solo en este aparato.</p>${QS.map((q,i)=>`<div class="box"><b>${q[0]}</b><div class="op" style="margin-top:.5rem">${q[1].map((o,j)=>`<button class="b ${S.ans[i]===j?"sel":""}" onclick="an(${i},${j})">${o}</button>`).join("")}</div></div>`).join("")}${Object.keys(S.ans).length?`<p><b>Gracias por pensar en esto. Tus derechos son tuyos.</b></p>`:""}<h2>Si sientes que no respetan tus derechos</h2><div class="box"><p>1. Anota qué pasó, cuándo y dónde.<br>2. Guarda papeles, mensajes o recibos.<br>3. Pide que te expliquen por escrito.<br>4. Busca orientación. No tienes que hacerlo solo o sola.</p><p class="tag">[POR CONFIRMAR: revisar este texto con la parte legal]</p></div><h2>Estamos para ayudarte, cuéntanos:</h2><div class="box"><textarea id="msg" rows="5" oninput="S.msg=this.value;save()" placeholder="Escribe aquí tu mensaje para la organización">${S.msg||""}</textarea><p style="font-size:.8rem">Por favor no escribas datos muy personales, como números de seguro social.</p><div class="col">${B("Enviar mensaje","sm()","p")}</div></div><h2>Teléfonos y recursos</h2>${HELP.map(h=>`<div class="box"><b>${h[0]}</b><br>${h[1]}<br><b>${h[2]}</b> ${h[4]?`<br><a class="b" style="margin-top:.4rem" href="tel:${h[4]}">Llamar</a>`:""}</div>`).join("")}<h2>Fotografías</h2><div class="strip">${R.map((r,i)=>A["d"+(i+1)]?`<img src="${A["d"+(i+1)]}" alt="${r.n}">`:"").join("")}</div>`];
+()=>`<h1>Para mí</h1><h2>Para pensar</h2><p>No hay respuestas buenas ni malas. Tus respuestas se quedan solo en este aparato.</p>${QS.map((q,i)=>`<div class="box"><b>${q[0]}</b><div class="op" style="margin-top:.5rem">${q[1].map((o,j)=>`<button class="b ${S.ans[i]===j?"sel":""}" onclick="an(${i},${j})">${o}</button>`).join("")}</div></div>`).join("")}${Object.keys(S.ans).length?`<p><b>Gracias por pensar en esto. Tus derechos son tuyos.</b></p>`:""}<h2>Si sientes que no respetan tus derechos</h2><div class="box"><p>1. Anota qué pasó, cuándo y dónde.<br>2. Guarda papeles, mensajes o recibos.<br>3. Pide que te expliquen por escrito.<br>4. Busca orientación. No tienes que hacerlo solo o sola.</p><p class="tag">[POR CONFIRMAR: revisar este texto con la parte legal]</p></div><h2>Estamos para ayudarte, cuéntanos:</h2><div class="box"><textarea id="msg" rows="5" oninput="S.msg=this.value;save()" placeholder="Escribe aquí tu mensaje para la organización">${S.msg||""}</textarea><p style="font-size:.8rem">Por favor no escribas datos muy personales, como números de seguro social.</p><div class="col">${B("Enviar mensaje","sm()","p")}</div></div><h2>Teléfonos y recursos</h2>${HELP.map(h=>`<div class="box"><b>${h[0]}</b><br>${h[1]}<br><b>${h[2]}</b> ${h[4]?`<br><a class="b" style="margin-top:.4rem" href="tel:${h[4]}">Llamar</a>`:""}</div>`).join("")}`];
 let G=null,M,W;
 const IC=[["tabla","Tus derechos",'<path d="M12 3v17M6 20h12M4 7h16M4 7l-2.5 6a3 3 0 0 0 5 0zM20 7l-2.5 6a3 3 0 0 0 5 0z"/>'],["jue","Juega",'<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5M16 11h.01M18 14h.01"/>'],["mi","Para mí",'<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/>']];
 function nv(){$("nv").innerHTML=IC.map((t,i)=>`<button class="${S.tab==i?"on":""}" onclick="tb(${i})"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3d343c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${t[2]}</svg>${t[1]}</button>`).join("")}
