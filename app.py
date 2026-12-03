@@ -1,3 +1,9 @@
+import streamlit as st
+import streamlit.components.v1 as components
+
+st.set_page_config(page_title="Derechos son tuyos", layout="wide")
+
+HTML = r'''
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#F6EEEE;--sf:#fff;--tx:#3d343c;--mt:#5d525c;--te:#2bbab6;--re:#bf4d4d;--gr:#a0d39c;--pk:#eccbcf;--mi:#a7d8bb;--ye:#f5eb89}
@@ -54,7 +60,6 @@ textarea{width:100%;font:inherit;border:3px solid var(--mi);border-radius:14px;p
 <script>
 /*ASSETS*/
 const A=window.ASSETS||{},$=i=>document.getElementById(i);
-A.logo_derechos="Logo_ Los derechos son tuyos.png";
 const R=[
 {n:"A tener derecho",c:"#bf4d4d",p:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-8 8-8s8 3 8 8z"/>',t:"Todas las personas tenemos derechos, sin importar la edad, el dinero o el lugar donde naciste.",k:"Tus derechos son tuyos. Nadie te los regala: ya los tienes.",u:"https://espaciosabiertos.org/derecho-a-tener-derechos-2/"},
 {n:"A la educación",c:"#eccbcf",p:'<path d="M3 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H3zM21 5h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7z"/>',t:"Todas las personas pueden aprender, a cualquier edad. Aprender también es un derecho.",k:"Nunca es tarde para aprender.",u:""},
@@ -112,3 +117,6 @@ document.documentElement.style.fontSize=(18+S.fs*3)+"px";
 $("lg").innerHTML=(A.logo_cpi?`<img src="${A.logo_cpi}" alt="CPI">`:'<span class="lt">CPI</span>')+(A.logo_ea?`<img src="${A.logo_ea}" alt="¡ea!">`:'<span class="lt" style="color:#bf4d4d">¡ea!</span>');
 sopa();memo();render();
 </script></body></html>
+'''
+
+components.html(HTML, height=900, scrolling=True)
