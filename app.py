@@ -1,113 +1,3 @@
-import streamlit as st
-import streamlit.components.v1 as components
-
-import base64
-import json
-import re
-from io import BytesIO
-from pathlib import Path
-from PIL import Image, ImageFilter
-
-# Carga las imágenes del repositorio y las convierte en datos incrustados.
-BASE_DIR = Path(__file__).resolve().parent
-IMAGE_DIRS = [BASE_DIR / "IMAGES", BASE_DIR]
-IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
-
-def _norm(text):
-    return re.sub(r"[^a-z0-9]", "", text.lower())
-
-def _image_files():
-    found = []
-    seen = set()
-    for folder in IMAGE_DIRS:
-        if folder.exists():
-            for file in folder.rglob("*"):
-                if file.is_file() and file.suffix.lower() in IMAGE_EXTS and file not in seen:
-                    found.append(file)
-                    seen.add(file)
-    return found
-
-def _data_uri(path):
-    """Prepara cada imagen con remuestreo de alta calidad sin perder el original."""
-    ext = path.suffix.lower()
-    mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-            ".webp": "image/webp", ".gif": "image/gif"}[ext]
-    raw = path.read_bytes()
-
-    # No alterar animaciones. En imágenes fijas, suavizar el remuestreo y
-    # ampliar las pequeñas hasta 2x (con un límite para no inflar la app).
-    if ext != ".gif":
-        try:
-            with Image.open(BytesIO(raw)) as source:
-                image = source.convert("RGBA" if "A" in source.getbands() else "RGB")
-                width, height = image.size
-                scale = min(3, 3600 / max(width, height))
-                if scale > 1.02:
-                    image = image.resize(
-                        (round(width * scale), round(height * scale)),
-                        Image.Resampling.LANCZOS
-                    )
-                image = image.filter(ImageFilter.UnsharpMask(radius=1.0, percent=105, threshold=4))
-                output = BytesIO()
-                if ext in (".jpg", ".jpeg"):
-                    image.convert("RGB").save(output, format="JPEG", quality=95, optimize=True, progressive=True)
-                elif ext == ".webp":
-                    image.save(output, format="WEBP", quality=95, method=6)
-                else:
-                    image.save(output, format="PNG", optimize=True)
-                raw = output.getvalue()
-        except Exception:
-            # Si un formato no puede procesarse, se entrega el archivo original.
-            pass
-
-    encoded = base64.b64encode(raw).decode("ascii")
-    return f"data:{mime};base64,{encoded}"
-
-_FILES = _image_files()
-_ASSETS = {}
-
-def _find_image(*terms):
-    # Primero busca coincidencias por nombre; admite nombres con espacios/guiones.
-    for term in terms:
-        key = _norm(term)
-        for file in _FILES:
-            if key and key in _norm(file.stem):
-                return file
-    return None
-
-# Logotipos: se buscan por el nombre del archivo, no por una ruta del navegador.
-_logo_derechos = _find_image("Logo_ Los derechos son tuyos", "logo derechos", "logo_derechos")
-_logo_cpi = _find_image("logo_cpi", "logo cpi", "cpi logo", "LOGO")
-_logo_ea = _find_image("logo_ea", "logo ea", "espacios abiertos logo")
-for _key, _file in (("logo_derechos", _logo_derechos), ("logo_cpi", _logo_cpi), ("logo_ea", _logo_ea)):
-    if _file:
-        _ASSETS[_key] = _data_uri(_file)
-
-# Correspondencia solicitada, en el orden de las siete tarjetas:
-# Tener derechos, Educación, Información, Participación política,
-# Justicia, Trabajo y Dignidad.
-_ASSET_ORDER = [1, 2, 5, 6, 8, 7, 9]
-for _i, _asset_number in enumerate(_ASSET_ORDER, start=1):
-    # Buscar primero el nombre exacto para evitar confundir Asset 1 con Asset 10.
-    _file = next((f for f in _FILES if _norm(f.stem) == _norm(f"Asset {_asset_number}")), None)
-    if _file is None:
-        _file = _find_image(f"Asset {_asset_number}")
-    if _file is None:
-        _file = _find_image(f"derecho {_i}", f"derechos {_i}")
-    if _file is None:
-        _file = _find_image(*([f"foto {_i}", f"imagen {_i}"]))
-    if _file is None:
-        _folder_images = [f for f in _FILES if BASE_DIR / "IMAGES" in f.parents]
-        _used = {v for k, v in _ASSETS.items() if k.startswith("d")}
-        _available = [f for f in _folder_images if f not in _used]
-        if len(_available) >= _i:
-            _file = _available[_i - 1]
-    if _file:
-        _ASSETS[f"d{_i}"] = _data_uri(_file)
-
-st.set_page_config(page_title="Derechos son tuyos", layout="wide")
-
-HTML = r'''
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#F6EEEE;--sf:#fff;--tx:#3d343c;--mt:#5d525c;--te:#2bbab6;--re:#bf4d4d;--gr:#a0d39c;--pk:#eccbcf;--mi:#a7d8bb;--ye:#f5eb89}
@@ -146,15 +36,11 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:4px solid #1
 #dp{background:var(--bg);width:min(88%,420px);height:100%;overflow-y:auto;padding:1rem}
 #ts{position:fixed;top:.6rem;left:50%;transform:translateX(-50%);background:var(--te);color:#1a1a1a;font-weight:800;padding:.6rem 1.2rem;border-radius:14px;z-index:30}
 #cf{position:fixed;inset:0;pointer-events:none;z-index:25}
-.pw{position:relative;margin:0 0 2.4rem;border-radius:10px;overflow:hidden;background:#f6eeee}
-/* Fotos en color, proporción original y suavizado de alta calidad */
-.pw img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;object-position:center;filter:none;image-rendering:auto;}
-.pw .ph{width:100%;min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.pw img,.strip img{backface-visibility:visible;transform:none}
+.pw{position:relative;margin:0 0 2.4rem;border-radius:10px;overflow:hidden;background:#ddd}
+.pw img,.pw .ph{width:100%;height:210px;object-fit:cover;display:flex;flex-direction:column;align-items:center;justify-content:center;filter:grayscale(1)}
 .lb{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;margin:0;min-height:56px;max-width:92%;padding:.3rem 1.1rem;border:0;font:inherit;font-size:.85rem;font-weight:800;text-align:center;cursor:pointer;box-shadow:0 2px 6px #0004;align-items:center}
 .lg0{text-align:center;margin:.2rem 0 .8rem}.lg0 img{max-width:92%;max-height:70px}
-.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.5rem}
-.strip img{width:100%;height:130px;object-fit:contain;object-position:center;background:#f6eeee;border-radius:10px;filter:none}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.5rem}.strip img{width:100%;height:90px;object-fit:cover;border-radius:10px;filter:grayscale(1)}
 .pn{position:static!important}
 .mp{background:var(--bg);border-radius:18px;padding:1rem;max-width:560px;width:100%;max-height:92%;overflow-y:auto}
 #md{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:.8rem;z-index:22}#md[hidden]{display:none}
@@ -167,7 +53,8 @@ textarea{width:100%;font:inherit;border:3px solid var(--mi);border-radius:14px;p
 <div id="dr" hidden onclick="if(event.target==this)dr(0)"><div id="dp"></div></div><div id="md" hidden onclick="if(event.target==this)cm()"><div class="mp" id="mb"></div></div><div id="ts" hidden></div><canvas id="cf"></canvas>
 <script>
 /*ASSETS*/
-const A=__ASSETS_JSON__,$=i=>document.getElementById(i);
+const A=window.ASSETS||{},$=i=>document.getElementById(i);
+A.logo_derechos="Logo_ Los derechos son tuyos.png";
 const R=[
 {n:"A tener derecho",c:"#bf4d4d",p:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-8 8-8s8 3 8 8z"/>',t:"Todas las personas tenemos derechos, sin importar la edad, el dinero o el lugar donde naciste.",k:"Tus derechos son tuyos. Nadie te los regala: ya los tienes.",u:"https://espaciosabiertos.org/derecho-a-tener-derechos-2/"},
 {n:"A la educación",c:"#eccbcf",p:'<path d="M3 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H3zM21 5h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7z"/>',t:"Todas las personas pueden aprender, a cualquier edad. Aprender también es un derecho.",k:"Nunca es tarde para aprender.",u:""},
@@ -202,7 +89,7 @@ function sm(){const t=$("msg").value.trim();if(!t)return toast("Escribe tu mensa
 const V=[
 ()=>`<h1>Tus derechos</h1><p>Toca el nombre de cada derecho para ver su información, su video y sus PDF.</p>${R.map((r,i)=>`<div class="dc"><div class="pw">${ph(i,"d"+(i+1))}<button class="lb" style="background:${r.c};color:${r.c=="#bf4d4d"?"#fff":"#2b2530"}" onclick="info(${i})">${r.n.toUpperCase()}</button></div></div>`).join("")}`,
 ()=>`<h1>Juega</h1><p>Dos juegos para recordar tus derechos. Sin prisa y sin tiempo límite.</p><div class="box"><h2>1. Sopa de letras</h2>${V.s()}</div><div class="box"><h2>2. Juego de memoria</h2>${V.m()}</div>`,
-()=>`<h1>Para mí</h1><h2>Para pensar</h2><p>No hay respuestas buenas ni malas. Tus respuestas se quedan solo en este aparato.</p>${QS.map((q,i)=>`<div class="box"><b>${q[0]}</b><div class="op" style="margin-top:.5rem">${q[1].map((o,j)=>`<button class="b ${S.ans[i]===j?"sel":""}" onclick="an(${i},${j})">${o}</button>`).join("")}</div></div>`).join("")}${Object.keys(S.ans).length?`<p><b>Gracias por pensar en esto. Tus derechos son tuyos.</b></p>`:""}<h2>Si sientes que no respetan tus derechos</h2><div class="box"><p>1. Anota qué pasó, cuándo y dónde.<br>2. Guarda papeles, mensajes o recibos.<br>3. Pide que te expliquen por escrito.<br>4. Busca orientación. No tienes que hacerlo solo o sola.</p><p class="tag">[POR CONFIRMAR: revisar este texto con la parte legal]</p></div><h2>Estamos para ayudarte, cuéntanos:</h2><div class="box"><textarea id="msg" rows="5" oninput="S.msg=this.value;save()" placeholder="Escribe aquí tu mensaje para la organización">${S.msg||""}</textarea><p style="font-size:.8rem">Por favor no escribas datos muy personales, como números de seguro social.</p><div class="col">${B("Enviar mensaje","sm()","p")}</div></div><h2>Teléfonos y recursos</h2>${HELP.map(h=>`<div class="box"><b>${h[0]}</b><br>${h[1]}<br><b>${h[2]}</b> ${h[4]?`<br><a class="b" style="margin-top:.4rem" href="tel:${h[4]}">Llamar</a>`:""}</div>`).join("")}`];
+()=>`<h1>Para mí</h1><h2>Para pensar</h2><p>No hay respuestas buenas ni malas. Tus respuestas se quedan solo en este aparato.</p>${QS.map((q,i)=>`<div class="box"><b>${q[0]}</b><div class="op" style="margin-top:.5rem">${q[1].map((o,j)=>`<button class="b ${S.ans[i]===j?"sel":""}" onclick="an(${i},${j})">${o}</button>`).join("")}</div></div>`).join("")}${Object.keys(S.ans).length?`<p><b>Gracias por pensar en esto. Tus derechos son tuyos.</b></p>`:""}<h2>Si sientes que no respetan tus derechos</h2><div class="box"><p>1. Anota qué pasó, cuándo y dónde.<br>2. Guarda papeles, mensajes o recibos.<br>3. Pide que te expliquen por escrito.<br>4. Busca orientación. No tienes que hacerlo solo o sola.</p><p class="tag">[POR CONFIRMAR: revisar este texto con la parte legal]</p></div><h2>Estamos para ayudarte, cuéntanos:</h2><div class="box"><textarea id="msg" rows="5" oninput="S.msg=this.value;save()" placeholder="Escribe aquí tu mensaje para la organización">${S.msg||""}</textarea><p style="font-size:.8rem">Por favor no escribas datos muy personales, como números de seguro social.</p><div class="col">${B("Enviar mensaje","sm()","p")}</div></div><h2>Teléfonos y recursos</h2><p>Los datos marcados <span class="tag">[POR VERIFICAR]</span> se están confirmando.</p>${HELP.map(h=>`<div class="box"><b>${h[0]}</b><br>${h[1]}<br><b>${h[2]}</b> ${h[3]?'<span class="tag">[POR VERIFICAR]</span>':""}${h[4]?`<br><a class="b" style="margin-top:.4rem" href="tel:${h[4]}">Llamar</a>`:""}</div>`).join("")}<h2>Fotografías</h2><div class="strip">${R.map((r,i)=>A["d"+(i+1)]?`<img src="${A["d"+(i+1)]}" alt="${r.n}">`:"").join("")}</div>`];
 let G=null,M,W;
 const IC=[["tabla","Tus derechos",'<path d="M12 3v17M6 20h12M4 7h16M4 7l-2.5 6a3 3 0 0 0 5 0zM20 7l-2.5 6a3 3 0 0 0 5 0z"/>'],["jue","Juega",'<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5M16 11h.01M18 14h.01"/>'],["mi","Para mí",'<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/>']];
 function nv(){$("nv").innerHTML=IC.map((t,i)=>`<button class="${S.tab==i?"on":""}" onclick="tb(${i})"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3d343c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${t[2]}</svg>${t[1]}</button>`).join("")}
@@ -225,8 +112,3 @@ document.documentElement.style.fontSize=(18+S.fs*3)+"px";
 $("lg").innerHTML=(A.logo_cpi?`<img src="${A.logo_cpi}" alt="CPI">`:'<span class="lt">CPI</span>')+(A.logo_ea?`<img src="${A.logo_ea}" alt="¡ea!">`:'<span class="lt" style="color:#bf4d4d">¡ea!</span>');
 sopa();memo();render();
 </script></body></html>
-'''
-
-HTML = HTML.replace("__ASSETS_JSON__", json.dumps(_ASSETS))
-
-components.html(HTML, height=900, scrolling=True)
