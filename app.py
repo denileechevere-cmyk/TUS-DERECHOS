@@ -1,6 +1,71 @@
 import streamlit as st
 import streamlit.components.v1 as components
 
+import base64
+import json
+import re
+from pathlib import Path
+
+# Carga las imágenes del repositorio y las convierte en datos incrustados.
+BASE_DIR = Path(__file__).resolve().parent
+IMAGE_DIRS = [BASE_DIR / "IMAGES", BASE_DIR]
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+
+def _norm(text):
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+def _image_files():
+    found = []
+    seen = set()
+    for folder in IMAGE_DIRS:
+        if folder.exists():
+            for file in folder.rglob("*"):
+                if file.is_file() and file.suffix.lower() in IMAGE_EXTS and file not in seen:
+                    found.append(file)
+                    seen.add(file)
+    return found
+
+def _data_uri(path):
+    mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+            ".webp": "image/webp", ".gif": "image/gif"}[path.suffix.lower()]
+    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{encoded}"
+
+_FILES = _image_files()
+_ASSETS = {}
+
+def _find_image(*terms):
+    # Primero busca coincidencias por nombre; admite nombres con espacios/guiones.
+    for term in terms:
+        key = _norm(term)
+        for file in _FILES:
+            if key and key in _norm(file.stem):
+                return file
+    return None
+
+# Logotipos: se buscan por el nombre del archivo, no por una ruta del navegador.
+_logo_derechos = _find_image("Logo_ Los derechos son tuyos", "logo derechos", "logo_derechos")
+_logo_cpi = _find_image("logo_cpi", "logo cpi", "cpi logo", "LOGO")
+_logo_ea = _find_image("logo_ea", "logo ea", "espacios abiertos logo")
+for _key, _file in (("logo_derechos", _logo_derechos), ("logo_cpi", _logo_cpi), ("logo_ea", _logo_ea)):
+    if _file:
+        _ASSETS[_key] = _data_uri(_file)
+
+# Imágenes de las siete tarjetas. Se priorizan Asset 1.png ... Asset 7.png;
+# si no existen, se buscan nombres relacionados o se usan imágenes de IMAGES.
+for _i in range(1, 8):
+    _file = _find_image(f"Asset {_i}", f"derecho {_i}", f"derechos {_i}")
+    if _file is None:
+        _file = _find_image(*([f"foto {_i}", f"imagen {_i}"]))
+    if _file is None:
+        _folder_images = [f for f in _FILES if BASE_DIR / "IMAGES" in f.parents]
+        _used = {v for k, v in _ASSETS.items() if k.startswith("d")}
+        _available = [f for f in _folder_images if f not in _used]
+        if len(_available) >= _i:
+            _file = _available[_i - 1]
+    if _file:
+        _ASSETS[f"d{_i}"] = _data_uri(_file)
+
 st.set_page_config(page_title="Derechos son tuyos", layout="wide")
 
 HTML = r'''
@@ -59,7 +124,7 @@ textarea{width:100%;font:inherit;border:3px solid var(--mi);border-radius:14px;p
 <div id="dr" hidden onclick="if(event.target==this)dr(0)"><div id="dp"></div></div><div id="md" hidden onclick="if(event.target==this)cm()"><div class="mp" id="mb"></div></div><div id="ts" hidden></div><canvas id="cf"></canvas>
 <script>
 /*ASSETS*/
-const A=window.ASSETS||{},$=i=>document.getElementById(i);
+const A=__ASSETS_JSON__,$=i=>document.getElementById(i);
 const R=[
 {n:"A tener derecho",c:"#bf4d4d",p:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-8 8-8s8 3 8 8z"/>',t:"Todas las personas tenemos derechos, sin importar la edad, el dinero o el lugar donde naciste.",k:"Tus derechos son tuyos. Nadie te los regala: ya los tienes.",u:"https://espaciosabiertos.org/derecho-a-tener-derechos-2/"},
 {n:"A la educación",c:"#eccbcf",p:'<path d="M3 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H3zM21 5h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7z"/>',t:"Todas las personas pueden aprender, a cualquier edad. Aprender también es un derecho.",k:"Nunca es tarde para aprender.",u:""},
@@ -118,5 +183,7 @@ $("lg").innerHTML=(A.logo_cpi?`<img src="${A.logo_cpi}" alt="CPI">`:'<span class
 sopa();memo();render();
 </script></body></html>
 '''
+
+HTML = HTML.replace("__ASSETS_JSON__", json.dumps(_ASSETS))
 
 components.html(HTML, height=900, scrolling=True)
