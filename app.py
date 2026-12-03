@@ -4,7 +4,9 @@ import streamlit.components.v1 as components
 import base64
 import json
 import re
+from io import BytesIO
 from pathlib import Path
+from PIL import Image, ImageFilter
 
 # Carga las imágenes del repositorio y las convierte en datos incrustados.
 BASE_DIR = Path(__file__).resolve().parent
@@ -26,9 +28,39 @@ def _image_files():
     return found
 
 def _data_uri(path):
+    """Prepara cada imagen con remuestreo de alta calidad sin perder el original."""
+    ext = path.suffix.lower()
     mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-            ".webp": "image/webp", ".gif": "image/gif"}[path.suffix.lower()]
-    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+            ".webp": "image/webp", ".gif": "image/gif"}[ext]
+    raw = path.read_bytes()
+
+    # No alterar animaciones. En imágenes fijas, suavizar el remuestreo y
+    # ampliar las pequeñas hasta 2x (con un límite para no inflar la app).
+    if ext != ".gif":
+        try:
+            with Image.open(BytesIO(raw)) as source:
+                image = source.convert("RGBA" if "A" in source.getbands() else "RGB")
+                width, height = image.size
+                scale = min(2, 2400 / max(width, height))
+                if scale > 1.02:
+                    image = image.resize(
+                        (round(width * scale), round(height * scale)),
+                        Image.Resampling.LANCZOS
+                    )
+                image = image.filter(ImageFilter.UnsharpMask(radius=1.1, percent=115, threshold=3))
+                output = BytesIO()
+                if ext in (".jpg", ".jpeg"):
+                    image.convert("RGB").save(output, format="JPEG", quality=95, optimize=True, progressive=True)
+                elif ext == ".webp":
+                    image.save(output, format="WEBP", quality=95, method=6)
+                else:
+                    image.save(output, format="PNG", optimize=True)
+                raw = output.getvalue()
+        except Exception:
+            # Si un formato no puede procesarse, se entrega el archivo original.
+            pass
+
+    encoded = base64.b64encode(raw).decode("ascii")
     return f"data:{mime};base64,{encoded}"
 
 _FILES = _image_files()
@@ -54,8 +86,9 @@ for _key, _file in (("logo_derechos", _logo_derechos), ("logo_cpi", _logo_cpi), 
 # Imágenes de las siete tarjetas. Se priorizan Asset 1.png ... Asset 7.png;
 # si no existen, se buscan nombres relacionados o se usan imágenes de IMAGES.
 for _i in range(1, 8):
-    # La tarjeta 5 corresponde a "A la justicia" y utiliza Asset 8.png.
-    _asset_number = 8 if _i == 5 else _i
+    # Correspondencia de las siete tarjetas con los archivos disponibles.
+    # Participación política = Asset 6; justicia = Asset 8.
+    _asset_number = {1: 1, 2: 2, 3: 5, 4: 6, 5: 8, 6: 7, 7: 9}[_i]
     _file = _find_image(f"Asset {_asset_number}", f"derecho {_i}", f"derechos {_i}")
     if _file is None:
         _file = _find_image(*([f"foto {_i}", f"imagen {_i}"]))
@@ -110,10 +143,10 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:4px solid #1
 #ts{position:fixed;top:.6rem;left:50%;transform:translateX(-50%);background:var(--te);color:#1a1a1a;font-weight:800;padding:.6rem 1.2rem;border-radius:14px;z-index:30}
 #cf{position:fixed;inset:0;pointer-events:none;z-index:25}
 .pw{position:relative;margin:0 0 2.4rem;border-radius:10px;overflow:hidden;background:#f6eeee}
-/* Mostrar las fotos en color y sin recortarlas ni estirarlas */
-.pw img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;object-position:center;filter:none;image-rendering:auto}
+/* Fotos en color, proporción original y suavizado de alta calidad */
+.pw img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;object-position:center;filter:none;image-rendering:auto;}
 .pw .ph{width:100%;min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.pw img,.strip img{backface-visibility:hidden;transform:translateZ(0)}
+.pw img,.strip img{backface-visibility:visible;transform:none}
 .lb{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;margin:0;min-height:56px;max-width:92%;padding:.3rem 1.1rem;border:0;font:inherit;font-size:.85rem;font-weight:800;text-align:center;cursor:pointer;box-shadow:0 2px 6px #0004;align-items:center}
 .lg0{text-align:center;margin:.2rem 0 .8rem}.lg0 img{max-width:92%;max-height:70px}
 .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.5rem}
