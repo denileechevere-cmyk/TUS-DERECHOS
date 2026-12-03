@@ -54,7 +54,9 @@ for _key, _file in (("logo_derechos", _logo_derechos), ("logo_cpi", _logo_cpi), 
 # Imágenes de las siete tarjetas. Se priorizan Asset 1.png ... Asset 7.png;
 # si no existen, se buscan nombres relacionados o se usan imágenes de IMAGES.
 for _i in range(1, 8):
-    _file = _find_image(f"Asset {_i}", f"derecho {_i}", f"derechos {_i}")
+    # La tarjeta 5 corresponde a "A la justicia" y utiliza Asset 8.png.
+    _asset_number = 8 if _i == 5 else _i
+    _file = _find_image(f"Asset {_asset_number}", f"derecho {_i}", f"derechos {_i}")
     if _file is None:
         _file = _find_image(*([f"foto {_i}", f"imagen {_i}"]))
     if _file is None:
@@ -107,11 +109,15 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:4px solid #1
 #dp{background:var(--bg);width:min(88%,420px);height:100%;overflow-y:auto;padding:1rem}
 #ts{position:fixed;top:.6rem;left:50%;transform:translateX(-50%);background:var(--te);color:#1a1a1a;font-weight:800;padding:.6rem 1.2rem;border-radius:14px;z-index:30}
 #cf{position:fixed;inset:0;pointer-events:none;z-index:25}
-.pw{position:relative;margin:0 0 2.4rem;border-radius:10px;overflow:hidden;background:#ddd}
-.pw img,.pw .ph{width:100%;height:210px;object-fit:cover;display:flex;flex-direction:column;align-items:center;justify-content:center;filter:grayscale(1)}
+.pw{position:relative;margin:0 0 2.4rem;border-radius:10px;overflow:hidden;background:#f6eeee}
+/* Mostrar las fotos en color y sin recortarlas ni estirarlas */
+.pw img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;object-position:center;filter:none;image-rendering:auto}
+.pw .ph{width:100%;min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pw img,.strip img{backface-visibility:hidden;transform:translateZ(0)}
 .lb{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;margin:0;min-height:56px;max-width:92%;padding:.3rem 1.1rem;border:0;font:inherit;font-size:.85rem;font-weight:800;text-align:center;cursor:pointer;box-shadow:0 2px 6px #0004;align-items:center}
 .lg0{text-align:center;margin:.2rem 0 .8rem}.lg0 img{max-width:92%;max-height:70px}
-.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.5rem}.strip img{width:100%;height:90px;object-fit:cover;border-radius:10px;filter:grayscale(1)}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.5rem}
+.strip img{width:100%;height:130px;object-fit:contain;object-position:center;background:#f6eeee;border-radius:10px;filter:none}
 .pn{position:static!important}
 .mp{background:var(--bg);border-radius:18px;padding:1rem;max-width:560px;width:100%;max-height:92%;overflow-y:auto}
 #md{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:.8rem;z-index:22}#md[hidden]{display:none}
